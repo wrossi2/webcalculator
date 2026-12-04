@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RPN Calculator</title>
+  <meta name="theme-color" content="#2f6d8d">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png" type="image/png">
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #e7e7e7;
+      color: #111;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 8px;
+    }
+
+    .calculator {
+      width: min(400px, calc(100vw - 16px));
+      padding: 3px;
+      background: #d6d6d6;
+      border: 1px solid #999;
+      box-shadow: 0 2px 8px #0002;
+    }
+
+    .display {
+      height: 45px;
+      margin: 0 1px 3px;
+      padding: 3px 5px 1px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      background: #f7f7f2;
+      border: 2px solid #333;
+      border-radius: 6px;
+    }
+
+    .display-value {
+      min-width: 0;
+      overflow: hidden;
+      font-size: 14px;
+      font-weight: bold;
+      line-height: 1.2;
+      text-align: right;
+      text-overflow: clip;
+      white-space: nowrap;
+    }
+
+    .status {
+      display: flex;
+      gap: 12px;
+      min-height: 10px;
+      font-size: 8px;
+      line-height: 10px;
+      color: #222;
+    }
+
+    .status span {
+      min-width: 18px;
+    }
+
+    .keys {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      grid-template-rows: repeat(4, 1fr);
+      gap: 2px;
+      height: 175px;
+    }
+
+    button {
+      min-width: 0;
+      padding: 1px;
+      border: 1px solid #999;
+      border-top-color: #fff;
+      border-left-color: #fff;
+      border-radius: 2px;
+      background: #ededed;
+      color: #111;
+      font: 10px Arial, Helvetica, sans-serif;
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    button:hover {
+      background: #f5f5f5;
+    }
+
+    button[data-key="exp"],
+    button[data-key="pow10"],
+    button[data-key="pow"],
+    button[data-key="recip"],
+    button[data-key="pi"],
+    button[data-key="sin"],
+    button[data-key="cos"],
+    button[data-key="tan"],
+    button[data-key="sqr"],
+    button[data-key="factorial"] {
+      background: #e2edf5;
+    }
+
+    button[data-key="exp"]:hover,
+    button[data-key="pow10"]:hover,
+    button[data-key="pow"]:hover,
+    button[data-key="recip"]:hover,
+    button[data-key="pi"]:hover,
+    button[data-key="sin"]:hover,
+    button[data-key="cos"]:hover,
+    button[data-key="tan"]:hover,
+    button[data-key="sqr"]:hover,
+    button[data-key="factorial"]:hover {
+      background: #edf4f9;
+    }
+
+    button[data-key="add"],
+    button[data-key="sub"],
+    button[data-key="mul"],
+    button[data-key="div"] {
+      background: #f3e2cc;
+    }
+
+    button[data-key="add"]:hover,
+    button[data-key="sub"]:hover,
+    button[data-key="mul"]:hover,
+    button[data-key="div"]:hover {
+      background: #f8ecde;
+    }
+
+    button[data-key="drg"],
+    button[data-key="inv"],
+    button[data-key="sto"],
+    button[data-key="rcl"],
+    button[data-key="roll"],
+    button[data-key="swap"],
+    button[data-key="back"],
+    button[data-key="enter"] {
+      background: #e4ecdf;
+    }
+
+    button[data-key="drg"]:hover,
+    button[data-key="inv"]:hover,
+    button[data-key="sto"]:hover,
+    button[data-key="rcl"]:hover,
+    button[data-key="roll"]:hover,
+    button[data-key="swap"]:hover,
+    button[data-key="back"]:hover,
+    button[data-key="enter"]:hover {
+      background: #eef3eb;
+    }
+
+    button:active {
+      border-color: #777 #fff #fff #777;
+      background: #d8d8d8;
+      box-shadow: inset 1px 1px 2px #0003;
+    }
+
+    button:focus-visible {
+      outline: 2px solid #2463a5;
+      outline-offset: -3px;
+    }
+
+    button sup {
+      font-size: 0.72em;
+    }
+
+    .enter {
+      grid-column: 5;
+      grid-row: 3 / span 2;
+      line-height: 1.25;
+    }
+
+    @media (max-width: 350px) {
+      .keys {
+        gap: 1px;
+      }
+
+      button {
+        font-size: 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="calculator" aria-label="RPN calculator">
+    <section class="display" aria-label="Calculator display">
+      <output class="display-value" id="display" aria-live="polite">0</output>
+      <div class="status" aria-label="Calculator modes">
+        <span id="inverse-status"></span>
+        <span id="degrees-status">DEG</span>
+        <span id="radians-status"></span>
+        <span id="gradians-status"></span>
+      </div>
+    </section>
+
+    <section class="keys" aria-label="Calculator keys">
+      <button data-key="exp" aria-label="e to the x">e<sup>x</sup></button>
+      <button data-key="pow10" aria-label="10 to the x">10<sup>x</sup></button>
+      <button data-key="pow" aria-label="y to the x">y<sup>x</sup></button>
+      <button data-key="recip" aria-label="One divided by x">1/x</button>
+      <button data-key="chs" aria-label="Change sign">CHS</button>
+      <button data-key="digit7">7</button>
+      <button data-key="digit8">8</button>
+      <button data-key="digit9">9</button>
+      <button data-key="div">/</button>
+
+      <button data-key="pi">Pi</button>
+      <button data-key="sin">sin</button>
+      <button data-key="cos">cos</button>
+      <button data-key="tan">tan</button>
+      <button data-key="ee">EEX</button>
+      <button data-key="digit4">4</button>
+      <button data-key="digit5">5</button>
+      <button data-key="digit6">6</button>
+      <button data-key="mul">*</button>
+
+      <button data-key="sqr" aria-label="x squared">x<sup>2</sup></button>
+      <button data-key="roll" aria-label="Roll stack">Rv</button>
+      <button data-key="swap" aria-label="Swap x and y">x:y</button>
+      <button data-key="back" aria-label="Backspace">&lt;--</button>
+      <button class="enter" data-key="enter">E<br>n<br>t<br>e<br>r</button>
+      <button data-key="digit1">1</button>
+      <button data-key="digit2">2</button>
+      <button data-key="digit3">3</button>
+      <button data-key="sub">-</button>
+
+      <button data-key="drg">DRG</button>
+      <button data-key="inv">INV</button>
+      <button data-key="sto">STO</button>
+      <button data-key="rcl">RCL</button>
+      <button data-key="digit0">0</button>
+      <button data-key="decimal">.</button>
+      <button data-key="factorial">x!</button>
+      <button data-key="add">+</button>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const display = document.getElementById("display");
+      const inverseStatus = document.getElementById("inverse-status");
+      const angleStatus = [
+        document.getElementById("degrees-status"),
+        document.getElementById("radians-status"),
+        document.getElementById("gradians-status")
+      ];
+
+      const stack = [0, 0, 0, 0]; // X, Y, Z, T
+      const registers = Array(20).fill(0);
+      const inverseKeys = {
+        exp: "ln",
+        pow10: "log",
+        sin: "asin",
+        cos: "acos",
+        tan: "atan",
+        sqr: "sqrt",
+        enter: "lastx"
+      };
+
+      let lastX = 0;
+      let entry = "";
+      let mode = "normal";
+      let inverse = false;
+      let angleMode = 0;
+      let storageMode = "";
+      let storageIndex = 0;
+      let storageOperation = "";
+
+      function format(value) {
+        if (Number.isNaN(value)) return "NaN";
+        if (value === Infinity) return "Infinity";
+        if (value === -Infinity) return "-Infinity";
+        if (Object.is(value, -0)) return "-0";
+        return String(value);
+      }
+
+      function refresh() {
+        display.textContent = mode === "entry" ? entry : format(stack[0]);
+        inverseStatus.textContent = inverse ? "INV" : "";
+        angleStatus.forEach((element, index) => {
+          element.textContent = angleMode === index ? ["DEG", "RAD", "GRAD"][index] : "";
+        });
+      }
+
+      function liftStack() {
+        stack[3] = stack[2];
+        stack[2] = stack[1];
+        stack[1] = stack[0];
+      }
+
+      function beginEntry() {
+        if (mode !== "entry") {
+          if (mode !== "entered") liftStack();
+          entry = "";
+          mode = "entry";
+        }
+      }
+
+      function entryKey(key) {
+        beginEntry();
+        if (key.startsWith("digit")) {
+          const digit = key.slice(5);
+          if (entry === "0") entry = digit;
+          else if (entry === "-0") entry = "-" + digit;
+          else entry += digit;
+        } else if (key === "decimal" && !entry.includes(".") && !/[eE]/.test(entry)) {
+          if (!entry || entry === "-") entry += "0";
+          entry += ".";
+        } else if (key === "ee" && !/[eE]/.test(entry)) {
+          if (!entry || entry === "-") entry += "0";
+          entry += "e+";
+        } else if (key === "chs") {
+          const expIndex = entry.search(/[eE]/);
+          if (expIndex >= 0) {
+            const exponent = entry.slice(expIndex + 1);
+            entry = entry.slice(0, expIndex + 1) +
+              (exponent.startsWith("-") ? "+" : "-") + exponent.slice(1);
+          } else {
+            entry = entry.startsWith("-") ? entry.slice(1) : "-" + entry;
+          }
+        } else if (key === "back") {
+          if (entry.endsWith("e+") || entry.endsWith("e-")) {
+            entry = entry.slice(0, -2);
+          } else {
+            entry = entry.slice(0, -1);
+          }
+          if (!entry || entry === "-") {
+            entry = "";
+            mode = "normal";
+          }
+        }
+      }
+
+      function commitEntry() {
+        if (mode !== "entry") return;
+        if (entry && entry !== "-" && !/[eE][+-]?$/.test(entry)) {
+          const value = Number(entry);
+          if (!Number.isNaN(value)) stack[0] = value;
+        }
+        entry = "";
+        mode = "normal";
+      }
+
+      function trigInput(value) {
+        if (angleMode === 1) return value;
+        return value * Math.PI / (angleMode === 0 ? 180 : 200);
+      }
+
+      function trigOutput(value) {
+        if (angleMode === 1) return value;
+        return value * (angleMode === 0 ? 180 : 200) / Math.PI;
+      }
+
+      function unary(fn) {
+        lastX = stack[0];
+        stack[0] = fn(stack[0]);
+      }
+
+      function binary(fn) {
+        lastX = stack[0];
+        stack[0] = fn(stack[1], stack[0]);
+        stack[1] = stack[2];
+        stack[2] = stack[3];
+      }
+
+      function factorial(value) {
+        if (value < 0 || !Number.isInteger(value)) return NaN;
+        if (value > 170) return Infinity;
+        let result = 1;
+        for (let i = 2; i <= value; i++) result *= i;
+        return result;
+      }
+
+      function runFunction(key) {
+        switch (key) {
+          case "add": binary((y, x) => y + x); break;
+          case "sub": binary((y, x) => y - x); break;
+          case "mul": binary((y, x) => y * x); break;
+          case "div": binary((y, x) => y / x); break;
+          case "pow": binary((y, x) => Math.pow(y, x)); break;
+          case "chs": unary(value => -value); break;
+          case "sqrt": unary(Math.sqrt); break;
+          case "sqr": unary(value => value * value); break;
+          case "exp": unary(Math.exp); break;
+          case "ln": unary(Math.log); break;
+          case "pow10": unary(value => Math.pow(10, value)); break;
+          case "log": unary(Math.log10); break;
+          case "sin": unary(value => Math.sin(trigInput(value))); break;
+          case "cos": unary(value => Math.cos(trigInput(value))); break;
+          case "tan": unary(value => Math.tan(trigInput(value))); break;
+          case "asin": unary(value => trigOutput(Math.asin(value))); break;
+          case "acos": unary(value => trigOutput(Math.acos(value))); break;
+          case "atan": unary(value => trigOutput(Math.atan(value))); break;
+          case "recip": unary(value => 1 / value); break;
+          case "factorial": unary(factorial); break;
+          case "enter":
+            liftStack();
+            mode = "entered";
+            break;
+          case "pi":
+            liftStack();
+            stack[0] = Math.PI;
+            break;
+          case "swap":
+            [stack[0], stack[1]] = [stack[1], stack[0]];
+            break;
+          case "roll":
+            [stack[0], stack[1], stack[2], stack[3]] =
+              [stack[1], stack[2], stack[3], stack[0]];
+            break;
+          case "lastx":
+            liftStack();
+            stack[0] = lastX;
+            break;
+          case "back":
+            stack[0] = 0;
+            mode = "entered";
+            break;
+          case "drg":
+            angleMode = (angleMode + 1) % 3;
+            break;
+          case "sto":
+            storageMode = "store";
+            storageIndex = 0;
+            storageOperation = "";
+            break;
+          case "rcl":
+            storageMode = "recall";
+            storageIndex = 0;
+            storageOperation = "";
+            break;
+        }
+      }
+
+      function handleStorage(key) {
+        if (key.startsWith("digit")) {
+          const digit = Number(key.slice(5));
+          if (storageIndex === 10) storageIndex += digit;
+          else storageIndex += digit;
+
+          if (storageIndex < registers.length) {
+            if (storageMode === "store") {
+              switch (storageOperation) {
+                case "add": registers[storageIndex] += stack[0]; break;
+                case "sub": registers[storageIndex] -= stack[0]; break;
+                case "mul": registers[storageIndex] *= stack[0]; break;
+                case "div": registers[storageIndex] /= stack[0]; break;
+                default: registers[storageIndex] = stack[0];
+              }
+            } else {
+              stack[0] = registers[storageIndex];
+            }
+          }
+          storageMode = "";
+          mode = "normal";
+          return;
+        }
+        if (key === "decimal" && storageIndex === 0) {
+          storageIndex = 10;
+          return;
+        }
+        if (["add", "sub", "mul", "div"].includes(key)) {
+          storageOperation = key;
+          return;
+        }
+        storageMode = "";
+        mode = "normal";
+      }
+
+      function press(key) {
+        if (key === "inv" && !inverse) {
+          inverse = true;
+          refresh();
+          return;
+        }
+        if (inverse) {
+          key = inverseKeys[key] || key;
+          inverse = false;
+        }
+        if (storageMode) {
+          handleStorage(key);
+          refresh();
+          return;
+        }
+        if (key.startsWith("digit") || key === "decimal" || key === "ee" ||
+            key === "back" && mode === "entry" ||
+            key === "chs" && mode === "entry") {
+          entryKey(key);
+          refresh();
+          return;
+        }
+        commitEntry();
+        if (mode === "entered") mode = "normal";
+        runFunction(key);
+        refresh();
+      }
+
+      document.querySelectorAll("button[data-key]").forEach(button => {
+        button.addEventListener("click", () => press(button.dataset.key));
+      });
+
+      const keyboard = {
+        "0": "digit0", "1": "digit1", "2": "digit2", "3": "digit3",
+        "4": "digit4", "5": "digit5", "6": "digit6", "7": "digit7",
+        "8": "digit8", "9": "digit9", ".": "decimal", ",": "decimal",
+        "+": "add", "-": "sub", "*": "mul", "/": "div", "^": "pow",
+        "Enter": "enter", "Backspace": "back", "Delete": "back",
+        "n": "chs", "e": "ee", "p": "pi", "s": "sin", "c": "cos",
+        "t": "tan", "r": "roll", "x": "swap", "!": "factorial",
+        "d": "drg", "i": "inv"
+      };
+
+      document.addEventListener("keydown", event => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const key = keyboard[event.key];
+        if (!key) return;
+        event.preventDefault();
+        press(key);
+      });
+
+      refresh();
+    })();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js").catch(error => {
+          console.error("Service worker registration failed:", error);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
