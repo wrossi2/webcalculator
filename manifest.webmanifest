@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "DFP RPN Calculator",
-  "short_name": "DFP Calc",
-  "description": "A browser-based RPN calculator inspired by the DFP Swing calculator.",
+  "name": "DFP JavaScript RPN Calculator",
+  "short_name": "DFP JS Calc",
+  "description": "An offline RPN calculator powered by the DFP JavaScript decimal library.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

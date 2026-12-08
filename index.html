@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RPN Calculator</title>
+  <title>DFP JavaScript RPN Calculator</title>
   <meta name="theme-color" content="#2f6d8d">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
@@ -245,8 +245,16 @@
     </section>
   </main>
 
+  <script src="./lib/dfpconstants.js"></script>
+  <script src="./lib/dfp.js"></script>
+  <script>
+    dfp.setPrecision(20);
+  </script>
+  <script src="./lib/dfpmath.js"></script>
   <script>
     (() => {
+      const Dfp = window.dfp;
+      const math = window.dfpmath;
       const display = document.getElementById("display");
       const inverseStatus = document.getElementById("inverse-status");
       const angleStatus = [
@@ -255,8 +263,8 @@
         document.getElementById("gradians-status")
       ];
 
-      const stack = [0, 0, 0, 0]; // X, Y, Z, T
-      const registers = Array(20).fill(0);
+      const stack = Array.from({ length: 4 }, () => new Dfp("0")); // X, Y, Z, T
+      const registers = Array.from({ length: 20 }, () => new Dfp("0"));
       const inverseKeys = {
         exp: "ln",
         pow10: "log",
@@ -267,7 +275,7 @@
         enter: "lastx"
       };
 
-      let lastX = 0;
+      let lastX = new Dfp("0");
       let entry = "";
       let mode = "normal";
       let inverse = false;
@@ -276,16 +284,8 @@
       let storageIndex = 0;
       let storageOperation = "";
 
-      function format(value) {
-        if (Number.isNaN(value)) return "NaN";
-        if (value === Infinity) return "Infinity";
-        if (value === -Infinity) return "-Infinity";
-        if (Object.is(value, -0)) return "-0";
-        return String(value);
-      }
-
       function refresh() {
-        display.textContent = mode === "entry" ? entry : format(stack[0]);
+        display.textContent = mode === "entry" ? entry : stack[0].toString();
         inverseStatus.textContent = inverse ? "INV" : "";
         angleStatus.forEach((element, index) => {
           element.textContent = angleMode === index ? ["DEG", "RAD", "GRAD"][index] : "";
@@ -344,8 +344,7 @@
       function commitEntry() {
         if (mode !== "entry") return;
         if (entry && entry !== "-" && !/[eE][+-]?$/.test(entry)) {
-          const value = Number(entry);
-          if (!Number.isNaN(value)) stack[0] = value;
+          stack[0] = new Dfp(entry);
         }
         entry = "";
         mode = "normal";
@@ -353,12 +352,12 @@
 
       function trigInput(value) {
         if (angleMode === 1) return value;
-        return value * Math.PI / (angleMode === 0 ? 180 : 200);
+        return value.multiply(math.PI).divide(new Dfp(angleMode === 0 ? "180" : "200"));
       }
 
       function trigOutput(value) {
         if (angleMode === 1) return value;
-        return value * (angleMode === 0 ? 180 : 200) / Math.PI;
+        return value.multiply(new Dfp(angleMode === 0 ? "180" : "200")).divide(math.PI);
       }
 
       function unary(fn) {
@@ -374,34 +373,35 @@
       }
 
       function factorial(value) {
-        if (value < 0 || !Number.isInteger(value)) return NaN;
-        if (value > 170) return Infinity;
-        let result = 1;
-        for (let i = 2; i <= value; i++) result *= i;
+        if (value.lessThan(Dfp.zero) || value.floor().unequal(value)) return Dfp.create(1, Dfp.QNAN);
+        if (value.greaterThan(new Dfp("32178"))) return Dfp.create(1, Dfp.INFINITE);
+        const n = value.intValue();
+        let result = new Dfp("1");
+        for (let i = 2; i <= n; i++) result = result.multiplyInt(i);
         return result;
       }
 
       function runFunction(key) {
         switch (key) {
-          case "add": binary((y, x) => y + x); break;
-          case "sub": binary((y, x) => y - x); break;
-          case "mul": binary((y, x) => y * x); break;
-          case "div": binary((y, x) => y / x); break;
-          case "pow": binary((y, x) => Math.pow(y, x)); break;
-          case "chs": unary(value => -value); break;
-          case "sqrt": unary(Math.sqrt); break;
-          case "sqr": unary(value => value * value); break;
-          case "exp": unary(Math.exp); break;
-          case "ln": unary(Math.log); break;
-          case "pow10": unary(value => Math.pow(10, value)); break;
-          case "log": unary(Math.log10); break;
-          case "sin": unary(value => Math.sin(trigInput(value))); break;
-          case "cos": unary(value => Math.cos(trigInput(value))); break;
-          case "tan": unary(value => Math.tan(trigInput(value))); break;
-          case "asin": unary(value => trigOutput(Math.asin(value))); break;
-          case "acos": unary(value => trigOutput(Math.acos(value))); break;
-          case "atan": unary(value => trigOutput(Math.atan(value))); break;
-          case "recip": unary(value => 1 / value); break;
+          case "add": binary((y, x) => y.add(x)); break;
+          case "sub": binary((y, x) => y.subtract(x)); break;
+          case "mul": binary((y, x) => y.multiply(x)); break;
+          case "div": binary((y, x) => y.divide(x)); break;
+          case "pow": binary((y, x) => math.pow(y, x)); break;
+          case "chs": unary(value => value.negate()); break;
+          case "sqrt": unary(value => value.sqrt()); break;
+          case "sqr": unary(value => value.multiply(value)); break;
+          case "exp": unary(value => math.exp(value)); break;
+          case "ln": unary(value => math.ln(value)); break;
+          case "pow10": unary(value => math.pow(new Dfp("10"), value)); break;
+          case "log": unary(value => math.ln(value).divide(math.LN10)); break;
+          case "sin": unary(value => math.sin(trigInput(value))); break;
+          case "cos": unary(value => math.cos(trigInput(value))); break;
+          case "tan": unary(value => math.tan(trigInput(value))); break;
+          case "asin": unary(value => trigOutput(math.asin(value))); break;
+          case "acos": unary(value => trigOutput(math.acos(value))); break;
+          case "atan": unary(value => trigOutput(math.atan(value))); break;
+          case "recip": unary(value => Dfp.one.divide(value)); break;
           case "factorial": unary(factorial); break;
           case "enter":
             liftStack();
@@ -409,7 +409,7 @@
             break;
           case "pi":
             liftStack();
-            stack[0] = Math.PI;
+            stack[0] = new Dfp(math.PI);
             break;
           case "swap":
             [stack[0], stack[1]] = [stack[1], stack[0]];
@@ -451,10 +451,10 @@
           if (storageIndex < registers.length) {
             if (storageMode === "store") {
               switch (storageOperation) {
-                case "add": registers[storageIndex] += stack[0]; break;
-                case "sub": registers[storageIndex] -= stack[0]; break;
-                case "mul": registers[storageIndex] *= stack[0]; break;
-                case "div": registers[storageIndex] /= stack[0]; break;
+                case "add": registers[storageIndex] = registers[storageIndex].add(stack[0]); break;
+                case "sub": registers[storageIndex] = registers[storageIndex].subtract(stack[0]); break;
+                case "mul": registers[storageIndex] = registers[storageIndex].multiply(stack[0]); break;
+                case "div": registers[storageIndex] = registers[storageIndex].divide(stack[0]); break;
                 default: registers[storageIndex] = stack[0];
               }
             } else {

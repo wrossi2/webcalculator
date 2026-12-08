@@ -1,8 +1,11 @@
-const CACHE_NAME = "dfp-calculator-v1";
+const CACHE_NAME = "dfpjs-calculator-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./lib/dfp.js",
+  "./lib/dfpmath.js",
+  "./lib/dfpconstants.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];
@@ -19,7 +22,7 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(key => key.startsWith("dfp-calculator-") && key !== CACHE_NAME)
+        keys.filter(key => key.startsWith("dfpjs-calculator-") && key !== CACHE_NAME)
           .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
